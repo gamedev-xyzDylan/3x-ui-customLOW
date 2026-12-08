@@ -20,9 +20,6 @@ KillMode=mixed
 # edits netfilter state and reads TLS private keys. These settings only bound
 # what a panel-level flaw can reach.
 #
-# PrivateTmp=yes is deliberately absent: the web updater writes its script into
-# /tmp and hands the absolute path to a "systemd-run" transient unit, which
-# does not share this service's private /tmp (the download would vanish).
 NoNewPrivileges=yes
 ProtectSystem=full
 # Default stores: DB/update status/node-token in XUI_DB_FOLDER (/etc/x-ui),

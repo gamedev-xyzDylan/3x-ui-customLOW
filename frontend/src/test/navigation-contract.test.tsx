@@ -26,6 +26,10 @@ function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
 }
 
 describe('panel navigation', () => {
+  it('omits the paid sponsor page', () => {
+    expect(PANEL_ROUTE_PATHS).not.toContain('/sponsors');
+  });
+
   it('lists every route once', () => {
     expect(new Set(PANEL_ROUTE_PATHS).size).toBe(PANEL_ROUTE_PATHS.length);
   });

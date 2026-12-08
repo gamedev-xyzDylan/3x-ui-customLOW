@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install 3x-ui via the official script (stable, pinned, or dev-latest), unattended/cloud-init, or Docker — and choose SQLite or PostgreSQL.
+description: Install 3x-ui via the custom installer (stable, pinned, or dev-latest), unattended/cloud-init, or Docker — and choose SQLite or PostgreSQL.
 icon: Download
 ---
 
@@ -18,25 +18,27 @@ across `amd64`, `386`, `arm64`, `armv7`, `armv6`, `armv5`, and `s390x`.
 
 <Tab value="Script">
 
-The official script is the recommended path. During installation it generates a
+The custom installer is the recommended path. During installation it generates a
 **random** username, password, and access (web base) path, sets up the service,
 and installs the `x-ui` management command.
 
+From the custom checkout, set XUI_RELEASE_REPOSITORY to the custom GitHub repository (owner/repo). Use a tag published in that repository. The Docker examples use the same repository and a published image tag.
+
 ```bash title="latest stable"
-bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)
+sudo env XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:?Set custom owner/repo}" bash ./install.sh
 ```
 
 Install a **specific version** by appending its tag:
 
 ```bash title="pinned version"
-bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) v3.4.0
+sudo env XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:?Set custom owner/repo}" bash ./install.sh v3.4.0
 ```
 
 Install the rolling **dev** build (the latest per-commit pre-release from `main`
 — not a stable release) by passing `dev-latest`:
 
 ```bash title="rolling dev build"
-bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) dev-latest
+sudo env XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:?Set custom owner/repo}" bash ./install.sh dev-latest
 ```
 
 When it finishes, note the printed login details and run `x-ui` to open the
@@ -76,7 +78,7 @@ docker run -d \
   --network=host \
   --restart=unless-stopped \
   --name 3x-ui \
-  ghcr.io/mhsanaei/3x-ui:latest
+  ghcr.io/owner/repo:vX.Y.Z
 ```
 
 The `db/` volume holds the SQLite database (`/etc/x-ui/x-ui.db`) and `cert/`
@@ -87,7 +89,7 @@ holds TLS certificates, so your data survives upgrades.
 <Tab value="Manual">
 
 For advanced users, download a release archive for your architecture from the
-[releases page](https://github.com/MHSanaei/3x-ui/releases), extract it, and run
+configured repository, verify its SHA-256, extract it, and run
 the binary as a systemd service. The install script automates exactly these
 steps, so it's preferred unless you have a specific reason to install by hand.
 
@@ -120,10 +122,10 @@ prompts, generating random credentials and writing them to
 `/etc/x-ui/install-result.env`:
 
 ```bash
-XUI_NONINTERACTIVE=1 bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)
+sudo env XUI_NONINTERACTIVE=1 XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:?Set custom owner/repo}" bash ./install.sh
 ```
 
-The repo's [`deploy/`](https://github.com/MHSanaei/3x-ui/tree/main/deploy)
+The repo's `deploy/`
 directory has ready-made **cloud-init** user-data for unattended installs on any
 cloud (Hetzner, AWS, DigitalOcean, Vultr, GCP, Azure, Oracle).
 

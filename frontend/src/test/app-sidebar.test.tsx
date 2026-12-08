@@ -11,6 +11,7 @@ vi.mock('@/api/queries/useAllSettings', () => ({
 
 afterEach(() => {
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 // rc-menu registers its items in a microtask after render; settle it inside act().
@@ -73,4 +74,25 @@ test('labels the palette shortcut with the modifier the platform actually uses',
   const view = await renderSidebar();
   const chip = view.container.querySelector('.sidebar-command-kbd');
   expect(chip?.textContent).toBe('CtrlK');
+});
+
+test('keeps version information without upstream promotion in both sidebar layouts', async () => {
+  vi.stubGlobal('X_UI_CUR_VER', '3.12.0');
+  const view = await renderSidebar();
+  const sidebar = view.container.querySelector('.ant-sidebar')!;
+  fireEvent.mouseEnter(sidebar);
+  expect(sidebar.querySelector('.brand-actions .sidebar-docs')).not.toBeNull();
+  expect(sidebar.querySelector('a[href*="donate.sanaei.dev"]')).toBeNull();
+  const desktopVersion = sidebar.querySelector('.sider-version');
+  expect(desktopVersion?.textContent).toBe('v3.12.0');
+  expect(desktopVersion?.closest('a')).toBeNull();
+  fireEvent.mouseLeave(sidebar);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+  const drawer = await screen.findByRole('dialog');
+  expect(drawer.querySelector('.drawer-header-actions .sidebar-docs')).not.toBeNull();
+  expect(drawer.querySelector('a[href*="donate.sanaei.dev"]')).toBeNull();
+  const mobileVersion = drawer.querySelector('.sider-version');
+  expect(mobileVersion?.textContent).toBe('v3.12.0');
+  expect(mobileVersion?.closest('a')).toBeNull();
 });

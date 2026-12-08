@@ -237,13 +237,6 @@ export const sections: readonly Section[] = [
         response: '{\n  "success": true,\n  "obj": "csrf-token-string"\n}',
       },
       {
-        method: 'GET',
-        path: '/sponsors',
-        summary:
-          'Public. Active paid sponsor placements read from the project sponsors.json (cached for 1h); entries outside their from/until window are dropped. Logos are proxied by the panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots.',
-        responseSchema: 'SponsorList',
-      },
-      {
         method: 'POST',
         path: '/getTwoFactorEnable',
         summary:
@@ -707,13 +700,35 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/server/updatePanel',
         summary:
-          'Self-update the panel to the latest version. The server restarts on success. Bearer-token callers need admin or node-admin scope.',
+          'Self-update the panel from its configured custom release repository. The server restarts on success. Bearer-token callers need admin or node-admin scope.',
         params: [
           {
             name: 'dev',
             in: 'body (form)',
             type: 'boolean',
             desc: "Override this run's channel. Omit to use the panel's configured channel.",
+            optional: true,
+          },
+        ],
+        response: '{\n  "success": true,\n  "obj": {\n    "runId": "1735689600123456789"\n  }\n}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/server/updateCustomPanel',
+        summary:
+          'Request a managed node update. The repository must match the node configuration. Bearer-token callers need admin or node-admin scope.',
+        params: [
+          {
+            name: 'releaseRepository',
+            in: 'body (form)',
+            type: 'string',
+            desc: 'The configured custom GitHub repository (owner/repo).',
+          },
+          {
+            name: 'dev',
+            in: 'body (form)',
+            type: 'boolean',
+            desc: 'Choose the rolling dev release when true or the stable release when false.',
             optional: true,
           },
         ],
@@ -2167,7 +2182,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/updatePanel',
         summary:
-          'Trigger the official panel self-updater on each given node (downloads the latest release and restarts). Only enabled, online nodes are updated; offline/disabled ones are reported as skipped. Set "dev": true to move the nodes to the rolling per-commit dev channel instead of the latest stable release. Returns a per-node result list.',
+          'Request a custom panel update on each enabled, online node. Nodes must support custom updates and use the same configured repository as the master. Set "dev": true for the rolling dev release or false for stable. Returns a per-node result list.',
         body: '{\n  "ids": [1, 2, 3],\n  "dev": false\n}',
         response:
           '{\n  "success": true,\n  "obj": [\n    { "id": 1, "name": "de-1", "ok": true },\n    { "id": 2, "name": "fr-1", "ok": false, "error": "node is offline" }\n  ]\n}',

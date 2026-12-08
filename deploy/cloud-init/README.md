@@ -8,7 +8,8 @@ credentials per instance**. It works on any cloud-init platform.
 
 1. The VM boots a stock Ubuntu/Debian cloud image.
 2. cloud-init writes and runs `/opt/xui-bootstrap.sh`, which exports
-   `XUI_NONINTERACTIVE=1` and pipes the project's `install.sh` into `bash`.
+   `XUI_NONINTERACTIVE=1`, clones the configured custom repository, and runs
+   its installer against the custom release archives.
 3. `install.sh` runs end-to-end with **zero prompts**, picking secure random
    values for any credential you didn't pin.
 4. The generated credentials are written to `/etc/x-ui/install-result.env`
@@ -25,10 +26,13 @@ sudo cat /etc/x-ui/install-result.env     # over SSH
 ## Customising
 
 Edit the `export XUI_*` lines inside the `write_files` block of
-[`cloud-init.yaml`](cloud-init.yaml). All knobs are optional; unset ⇒ random/secure default.
+[`cloud-init.yaml`](cloud-init.yaml). Set `XUI_RELEASE_REPOSITORY` to a custom
+GitHub repository (`owner/repo`) that has published a stable Linux package.
+The remaining settings have defaults.
 
 | Env var | Default | Meaning |
 | --- | --- | --- |
+| `XUI_RELEASE_REPOSITORY` | required | Custom release repository in `owner/repo` format |
 | `XUI_SSL_MODE` | `none` | `none` (plain HTTP), `ip` (Let's Encrypt IP cert), `domain` |
 | `XUI_USERNAME` | random | Admin username |
 | `XUI_PASSWORD` | random | Admin password |

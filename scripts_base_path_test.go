@@ -113,7 +113,6 @@ red= green= yellow= blue= plain=
 xui_folder=$TEST_SETTINGS_DIR
 xui_service=$TEST_SETTINGS_DIR
 tag_version=test
-script_ref=main
 NONINTERACTIVE=1
 release=ubuntu
 SSL_SCHEME=https
@@ -128,6 +127,9 @@ chown() { :; }
 chmod() { :; }
 [() { if [[ "${2:-}" == /etc/* ]]; then return 1; fi; builtin [ "$@"; }
 _install_xui_service_unit() { printf 'unit\n' >> "$TEST_SETTINGS_DIR/lifecycle"; }
+xui_env_file_path() { printf '%s\n' "$TEST_SETTINGS_DIR/x-ui.env"; }
+xui_save_release_repository() { :; }
+xui_service_unit_name() { printf 'x-ui.service.debian\n'; }
 setup_fail2ban() { printf 'fail2ban\n' >> "$TEST_SETTINGS_DIR/lifecycle"; }
 fail2ban_mode=install
 `

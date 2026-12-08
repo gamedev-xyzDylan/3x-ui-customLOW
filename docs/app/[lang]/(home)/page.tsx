@@ -1,13 +1,10 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Heart } from 'lucide-react';
-import { GitHubIcon, TelegramIcon } from '@/components/icons';
+import { ArrowRight } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Features } from '@/components/home/features';
-import { GitHubStatsRow } from '@/components/home/github-stats';
 import { InstallCommand } from '@/components/home/install-command';
-import { getGitHubStats } from '@/lib/github-stats';
 import { i18n } from '@/lib/i18n';
-import { appName, productRepoUrl, deepWikiUrl, telegramChannelUrl, donateUrl } from '@/lib/shared';
+import { appName, productRepoUrl } from '@/lib/shared';
 import { getSiteMessages, type SiteMessages } from '@/lib/site-i18n';
 
 export function generateStaticParams() {
@@ -15,13 +12,12 @@ export function generateStaticParams() {
 }
 
 const INSTALL_COMMAND =
-  'bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)';
+  'sudo env XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:?Set custom owner/repo}" bash ./install.sh';
 
 export default async function HomePage({ params }: PageProps<'/[lang]'>) {
   const { lang } = await params;
   const prefix = lang === 'en' ? '' : `/${lang}`;
   const m = getSiteMessages(lang);
-  const stats = await getGitHubStats();
 
   return (
     <main className="flex flex-1 flex-col">
@@ -40,36 +36,19 @@ export default async function HomePage({ params }: PageProps<'/[lang]'>) {
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-fd-muted-foreground sm:text-xl">{m.tagline}</p>
 
-          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
-            <Link
-              href={`${prefix}/docs`}
-              className="inline-flex items-center gap-2 rounded-xl bg-fd-primary px-5 py-3 font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
-            >
-              {m.getStarted}
-              <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
-            </Link>
-            <a
-              href={productRepoUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="inline-flex items-center gap-2 rounded-xl border px-5 py-3 font-medium transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
-            >
-              <GitHubIcon className="size-4" />
-              {m.viewOnGitHub}
-            </a>
-          </div>
+          <Link
+            href={`${prefix}/docs`}
+            className="mt-8 inline-flex items-center gap-2 rounded-xl bg-fd-primary px-5 py-3 font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
+          >
+            {m.getStarted}
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+          </Link>
 
           <InstallCommand
             command={INSTALL_COMMAND}
             copyLabel={m.copyCommand}
             copiedLabel={m.copied}
             className="mt-8 w-full max-w-2xl"
-          />
-
-          {/* Build-time stats as the initial render; refreshed live on the client. */}
-          <GitHubStatsRow
-            initial={stats}
-            labels={{ stars: m.stars, forks: m.forks, latest: m.latest }}
           />
         </div>
       </section>
@@ -102,40 +81,6 @@ function Footer({ prefix, m }: { prefix: string; m: SiteMessages }) {
           <Link href={`${prefix}/docs`} className="hover:text-fd-foreground">
             {m.docs}
           </Link>
-          <a
-            href={productRepoUrl}
-            className="inline-flex items-center gap-1.5 hover:text-fd-foreground"
-          >
-            <GitHubIcon className="size-4" />
-            GitHub
-          </a>
-          <a
-            href={deepWikiUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex items-center gap-1.5 hover:text-fd-foreground"
-          >
-            <BookOpen className="size-4" />
-            DeepWiki
-          </a>
-          <a
-            href={telegramChannelUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex items-center gap-1.5 hover:text-fd-foreground"
-          >
-            <TelegramIcon className="size-4" />
-            Telegram
-          </a>
-          <a
-            href={donateUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex items-center gap-1.5 hover:text-fd-foreground"
-          >
-            <Heart className="size-4" />
-            {m.donate}
-          </a>
         </nav>
       </div>
     </footer>

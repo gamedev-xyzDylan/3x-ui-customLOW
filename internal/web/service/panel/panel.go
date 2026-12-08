@@ -41,8 +41,6 @@ type PanelUpdateInfo struct {
 }
 
 const (
-	panelUpdaterURL      = "https://raw.githubusercontent.com/MHSanaei/3x-ui/main/update.sh"
-	maxPanelUpdaterBytes = 2 << 20
 	maxPanelReleaseBytes = 2 << 20
 	// devReleaseTag is the fixed-tag rolling pre-release the CI force-moves to the
 	// newest main commit; the dev update channel installs from it.
@@ -179,7 +177,7 @@ func getDevUpdateInfo() (*PanelUpdateInfo, error) {
 	}, nil
 }
 
-// StartUpdate starts the official updater using this panel's own channel
+// StartUpdate starts the installed custom updater using this panel's own channel
 // setting. Returns the run ID to pass to GetUpdateStatus so the caller can
 // tell this run's result apart from a stale one.
 func (s *PanelService) StartUpdate() (int64, error) {
@@ -235,19 +233,31 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 		return 0, fmt.Errorf("bash is required to run the panel updater: %w", err)
 	}
 
-	scriptPath, err := downloadPanelUpdater()
+	repository, err := config.GetReleaseRepository()
 	if err != nil {
 		return 0, err
 	}
-
-	statusFile := config.GetUpdateStatusFilePath()
-
 	mainFolder, serviceFolder := resolveUpdateFolders()
+	for _, file := range []string{"update.sh", "release-source.sh", "custom-release"} {
+		info, err := os.Lstat(filepath.Join(mainFolder, file))
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return 0, fmt.Errorf("installed custom release is missing %s; run install.sh from the custom checkout", file)
+		}
+	}
+	scriptPath := filepath.Join(mainFolder, "update.sh")
 	updateTag := ""
 	if useDev {
 		updateTag = devReleaseTag
 	}
-	updateScript := fmt.Sprintf("set -e; trap 'rm -f %s' EXIT; %s %s", shellQuote(scriptPath), shellQuote(bash), shellQuote(scriptPath))
+	release, err := fetchPanelReleaseFrom(repository, updateTag)
+	if err != nil {
+		return 0, err
+	}
+	if !hasPanelReleaseAssets(release, runtime.GOARCH) {
+		return 0, fmt.Errorf("custom release %s has no Linux archive and checksum for %s", release.TagName, runtime.GOARCH)
+	}
+	updateTag = release.TagName
+	statusFile := config.GetUpdateStatusFilePath()
 	runIDEnv := "XUI_UPDATE_RUN_ID=" + strconv.FormatInt(runID, 10)
 	statusFileEnv := "XUI_UPDATE_STATUS_FILE=" + statusFile
 	// update.sh sends its curl downloads through the panel egress bridge. With socks5h the
@@ -262,6 +272,7 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 			"--setenv", "XUI_MAIN_FOLDER=" + mainFolder,
 			"--setenv", "XUI_SERVICE=" + serviceFolder,
 			"--setenv", "XUI_UPDATE_TAG=" + updateTag,
+			"--setenv", "XUI_RELEASE_REPOSITORY=" + repository,
 			"--setenv", runIDEnv,
 			"--setenv", statusFileEnv,
 			"--setenv", egressEnv,
@@ -269,14 +280,13 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 		for _, kv := range proxyEnv {
 			args = append(args, "--setenv", kv)
 		}
-		args = append(args, bash, "-lc", updateScript)
+		args = append(args, bash, scriptPath)
 		cmd := exec.CommandContext(context.Background(), systemdRun, args...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			output := strings.TrimSpace(string(out))
 			if !strings.Contains(output, "System has not been booted with systemd") &&
 				!strings.Contains(output, "Failed to connect to bus") {
-				_ = os.Remove(scriptPath)
 				return 0, fmt.Errorf("failed to start panel update job: %w: %s", err, output)
 			}
 			logger.Warning("systemd-run is unavailable, falling back to detached update process:", output)
@@ -287,18 +297,18 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 		}
 	}
 
-	cmd := exec.CommandContext(context.Background(), bash, "-lc", updateScript)
+	cmd := exec.CommandContext(context.Background(), bash, scriptPath)
 	cmd.Env = append(os.Environ(),
 		"XUI_MAIN_FOLDER="+mainFolder,
 		"XUI_SERVICE="+serviceFolder,
 		"XUI_UPDATE_TAG="+updateTag,
+		"XUI_RELEASE_REPOSITORY="+repository,
 		runIDEnv,
 		statusFileEnv,
 		egressEnv,
 	)
 	setDetachedProcess(cmd)
 	if err := cmd.Start(); err != nil {
-		_ = os.Remove(scriptPath)
 		return 0, fmt.Errorf("failed to start panel update job: %w", err)
 	}
 	if err := cmd.Process.Release(); err != nil {
@@ -378,49 +388,23 @@ func releaseUpdateSlot() {
 	updateMu.Unlock()
 }
 
-func downloadPanelUpdater() (string, error) {
-	client := (&service.SettingService{}).NewProxiedHTTPClient(15 * time.Second)
-	req, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, panelUpdaterURL, nil)
-	if reqErr != nil {
-		return "", fmt.Errorf("download panel updater: %w", reqErr)
+func hasPanelReleaseAssets(release *service.Release, architecture string) bool {
+	architectures := []string{architecture}
+	if architecture == "arm" {
+		// The installed script selects the exact ARM version using uname.
+		architectures = []string{"armv5", "armv6", "armv7"}
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("download panel updater: %w", err)
+	assets := make(map[string]bool, len(release.Assets))
+	for _, asset := range release.Assets {
+		assets[asset.Name] = true
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("download panel updater: unexpected HTTP %d", resp.StatusCode)
-	}
-
-	file, err := os.CreateTemp("", "3x-ui-update-*.sh")
-	if err != nil {
-		return "", err
-	}
-	path := file.Name()
-	ok := false
-	defer func() {
-		_ = file.Close()
-		if !ok {
-			_ = os.Remove(path)
+	for _, arch := range architectures {
+		name := "x-ui-linux-" + arch + ".tar.gz"
+		if assets[name] && assets[name+".sha256"] {
+			return true
 		}
-	}()
-
-	n, err := io.Copy(file, io.LimitReader(resp.Body, maxPanelUpdaterBytes+1))
-	if err != nil {
-		return "", fmt.Errorf("write panel updater: %w", err)
 	}
-	if n == 0 {
-		return "", fmt.Errorf("panel updater download is empty")
-	}
-	if n > maxPanelUpdaterBytes {
-		return "", fmt.Errorf("panel updater exceeds %d bytes", maxPanelUpdaterBytes)
-	}
-	if err := file.Chmod(0o700); err != nil {
-		return "", err
-	}
-	ok = true
-	return path, nil
+	return false
 }
 
 func fetchLatestPanelVersion() (string, error) {
@@ -434,14 +418,26 @@ func fetchLatestPanelVersion() (string, error) {
 	return release.TagName, nil
 }
 
-// fetchPanelRelease fetches a release from GitHub. An empty tag resolves the
-// latest stable release; a non-empty tag (e.g. dev-latest) resolves that tag.
+var stablePanelTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.+-]+)?$`)
+
+// fetchPanelRelease resolves the stable or dev release from the configured repository.
 func fetchPanelRelease(tag string) (*service.Release, error) {
-	url := "https://api.github.com/repos/MHSanaei/3x-ui/releases/latest"
+	repository, err := config.GetReleaseRepository()
+	if err != nil {
+		return nil, err
+	}
+	return fetchPanelReleaseFrom(repository, tag)
+}
+
+func fetchPanelReleaseFrom(repository, tag string) (*service.Release, error) {
+	url := "https://api.github.com/repos/" + repository + "/releases/latest"
 	if tag != "" {
-		url = "https://api.github.com/repos/MHSanaei/3x-ui/releases/tags/" + tag
+		url = "https://api.github.com/repos/" + repository + "/releases/tags/" + tag
 	}
 	client := (&service.SettingService{}).NewProxiedHTTPClient(10 * time.Second)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	req, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if reqErr != nil {
 		return nil, reqErr
@@ -452,12 +448,16 @@ func fetchPanelRelease(tag string) (*service.Release, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API returned status %d: %s", resp.StatusCode, resp.Status)
+		return nil, fmt.Errorf("custom release lookup for %s failed: %s", repository, resp.Status)
 	}
 
 	var release service.Release
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxPanelReleaseBytes)).Decode(&release); err != nil {
 		return nil, err
+	}
+	if (tag == "" && (release.Prerelease || !stablePanelTag.MatchString(release.TagName))) ||
+		(tag != "" && release.TagName != tag) {
+		return nil, fmt.Errorf("unexpected custom release tag %q", release.TagName)
 	}
 	return &release, nil
 }
@@ -534,8 +534,4 @@ func isNewerVersion(latest string, current string) bool {
 		return version.Normalize(latest) != version.Normalize(current)
 	}
 	return cmp > 0
-}
-
-func shellQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }

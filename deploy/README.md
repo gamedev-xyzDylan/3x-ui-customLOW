@@ -13,6 +13,7 @@ session secret). Works on amd64 and arm64.
 ## How it works
 
 `install.sh` runs unattended when `XUI_NONINTERACTIVE=1` or stdin is not a TTY.
+Set `XUI_RELEASE_REPOSITORY` to the custom GitHub repository (`owner/repo`).
 Each instance installs and configures itself with random credentials. See
 [`cloud-init/README.md`](cloud-init/README.md).
 

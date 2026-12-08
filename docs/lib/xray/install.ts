@@ -11,8 +11,9 @@ export interface InstallOptions {
   webBasePath: string;
 }
 
-const REPO_RAW = 'https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh';
-const IMAGE = 'ghcr.io/mhsanaei/3x-ui:latest';
+const INSTALL =
+  'sudo env XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:?Set custom owner/repo}" bash ./install.sh';
+const IMAGE = '3x-ui-custom:local';
 
 function isLatest(version: string): boolean {
   const v = version.trim().toLowerCase();
@@ -20,15 +21,16 @@ function isLatest(version: string): boolean {
 }
 
 /**
- * The one-line script install command. The master install script reads the
+ * Run the installer from the custom checkout. The script reads the
  * version as its first argument: empty = latest stable release, a tag like
  * `v3.4.0` = that release, and `dev-latest` = the rolling per-commit dev build.
  */
 export function buildScriptCommand(options: InstallOptions): string {
   if (isLatest(options.version)) {
-    return `bash <(curl -Ls ${REPO_RAW})`;
+    return INSTALL;
   }
-  return `bash <(curl -Ls ${REPO_RAW}) ${options.version.trim()}`;
+  const tag = options.version.trim().replaceAll("'", "'\\''");
+  return `${INSTALL} '${tag}'`;
 }
 
 /** A `docker run` command reflecting the chosen options. */
@@ -45,7 +47,7 @@ export function buildDockerRun(options: InstallOptions): string {
   lines.push(`  --restart=unless-stopped`);
   lines.push(`  --name 3x-ui`);
   lines.push(`  ${IMAGE}`);
-  return lines.join(' \\\n');
+  return `docker build -t ${IMAGE} . &&\n${lines.join(' \\\n')}`;
 }
 
 /** A `docker-compose.yml` reflecting the chosen options. */
@@ -62,6 +64,8 @@ export function buildDockerCompose(options: InstallOptions): string {
     `services:`,
     `  3x-ui:`,
     `    image: ${IMAGE}`,
+    `    build: .`,
+    `    pull_policy: build`,
     `    container_name: 3x-ui`,
     `    volumes:`,
     `      - ./db/:/etc/x-ui/`,

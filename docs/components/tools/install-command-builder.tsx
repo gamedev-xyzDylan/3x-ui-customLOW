@@ -30,7 +30,7 @@ export function InstallCommandBuilder() {
   return (
     <ToolFrame
       title="Install command builder"
-      description="Build the exact install command for your setup. It is assembled in your browser."
+      description="Run the generated command from the custom checkout. Script installs require XUI_RELEASE_REPOSITORY. Docker builds a local image from the checkout."
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
@@ -39,13 +39,15 @@ export function InstallCommandBuilder() {
           onChange={(v) => setMethod(v as InstallMethod)}
           options={['script', 'docker']}
         />
-        <TextField
-          label="Version"
-          value={version}
-          onChange={setVersion}
-          placeholder="latest"
-          hint="blank = latest stable · a tag like v3.4.0 · or dev-latest for the rolling dev build"
-        />
+        {method === 'script' ? (
+          <TextField
+            label="Version"
+            value={version}
+            onChange={setVersion}
+            placeholder="latest"
+            hint="Leave blank for latest stable, or enter a published tag or dev-latest."
+          />
+        ) : null}
         {method === 'docker' ? (
           <>
             <TextField

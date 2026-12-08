@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -115,16 +114,20 @@ func TestDelInboundsPushesNodeDeletesConcurrently(t *testing.T) {
 }
 
 func TestUpdatePanelsReachesNodesConcurrently(t *testing.T) {
+	t.Setenv("XUI_RELEASE_REPOSITORY", "Custom-Owner/Panel")
 	setupConflictDB(t)
 	useTestRuntimeManager(t)
 	gate := newFanoutGate()
 	var ids []int
 	for i := range 3 {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, _ = io.Copy(io.Discard, r.Body)
-			if strings.HasSuffix(r.URL.Path, "server/updatePanel") {
-				_ = gate.hold(r.Context())
+			if r.URL.Path != "/panel/api/server/updateCustomPanel" ||
+				r.PostFormValue("releaseRepository") != "custom-owner/panel" || r.PostFormValue("dev") != "false" {
+				t.Errorf("unexpected node update request: %s %v", r.URL.Path, r.PostForm)
+				http.NotFound(w, r)
+				return
 			}
+			_ = gate.hold(r.Context())
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"success":true}`))
 		}))
@@ -157,5 +160,42 @@ func TestUpdatePanelsReachesNodesConcurrently(t *testing.T) {
 		if res.Id != ids[i] || !res.OK {
 			t.Fatalf("UpdatePanels result %d = %+v, want node %d updated, in request order", i, res, ids[i])
 		}
+	}
+}
+
+func TestUpdatePanelsStopsOnLegacyNode(t *testing.T) {
+	for _, status := range []int{http.StatusNotFound, http.StatusTemporaryRedirect} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			setupConflictDB(t)
+			useTestRuntimeManager(t)
+			t.Setenv("XUI_RELEASE_REPOSITORY", "custom-owner/panel")
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				if r.URL.Path != "/panel/api/server/updateCustomPanel" || r.PostFormValue("dev") != "true" {
+					t.Errorf("unexpected update request to legacy node: %s %v", r.URL.Path, r.PostForm)
+					http.NotFound(w, r)
+					return
+				}
+				if status == http.StatusTemporaryRedirect {
+					w.Header().Set("Location", "/panel/api/server/updatePanel")
+				}
+				w.WriteHeader(status)
+			}))
+			defer srv.Close()
+			host, port, _ := strings.Cut(strings.TrimPrefix(srv.URL, "http://"), ":")
+			portNum, _ := strconv.Atoi(port)
+			node := &model.Node{
+				Name: "legacy", Scheme: "http", Address: host, Port: portNum, BasePath: "/",
+				ApiToken: "tok", Enable: true, Status: "online", AllowPrivateAddress: true, TlsVerifyMode: "verify",
+			}
+			if err := database.GetDB().Create(node).Error; err != nil {
+				t.Fatalf("create node: %v", err)
+			}
+			results, err := (&NodeService{}).UpdatePanels([]int{node.Id}, true)
+			if err != nil || len(results) != 1 || results[0].OK || results[0].Error == "" || requests.Load() != 1 {
+				t.Fatalf("legacy node update = %+v, error %v, requests %d", results, err, requests.Load())
+			}
+		})
 	}
 }

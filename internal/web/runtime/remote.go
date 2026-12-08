@@ -31,6 +31,8 @@ import (
 
 const remoteHTTPTimeout = 10 * time.Second
 
+const nodeCustomPanelUpdatePath = "panel/api/server/updateCustomPanel"
+
 // zstdMinBodyBytes is the smallest body worth compressing; below it the framing
 // overhead can outweigh the savings.
 const zstdMinBodyBytes = 1024
@@ -388,6 +390,12 @@ func (r *Remote) do(ctx context.Context, method, path string, body any) (*envelo
 	client, err := r.httpClient()
 	if err != nil {
 		return nil, err
+	}
+	if path == nodeCustomPanelUpdatePath {
+		// A redirect can replay the POST on a node's legacy update endpoint.
+		direct := *client
+		direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		client = &direct
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -838,16 +846,16 @@ func (r *Remote) RestartPanel(ctx context.Context) error {
 	return err
 }
 
-// UpdatePanel asks the node to run its own official self-updater (update.sh)
+// UpdatePanel asks the node to run its installed custom self-updater (update.sh)
 // and restart onto the latest release. The node returns as soon as the job is
 // launched; the new version surfaces on the next heartbeat. When dev is true the
 // node is moved to the rolling dev channel instead of the latest stable release.
-func (r *Remote) UpdatePanel(ctx context.Context, dev bool) error {
-	var body any
-	if dev {
-		body = url.Values{"dev": {"true"}}
+func (r *Remote) UpdatePanel(ctx context.Context, dev bool, repository string) error {
+	body := url.Values{
+		"dev":               {strconv.FormatBool(dev)},
+		"releaseRepository": {repository},
 	}
-	_, err := r.do(ctx, http.MethodPost, "panel/api/server/updatePanel", body)
+	_, err := r.do(ctx, http.MethodPost, nodeCustomPanelUpdatePath, body)
 	return err
 }
 

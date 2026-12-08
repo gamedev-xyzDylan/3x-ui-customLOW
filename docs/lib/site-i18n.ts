@@ -1,7 +1,7 @@
 import type { Locale } from './i18n';
 
-// UI strings for the marketing chrome (landing page hero/features/footer + the
-// shared navbar labels). The docs *pages* are translated as MDX under
+// UI strings for the landing page (hero, features, footer) and the
+// shared navbar. The docs *pages* are translated as MDX under
 // content/docs/{locale}; this covers the React-rendered home page and nav that
 // can't live in MDX. English is the source; fa/ru/zh fall back to en.
 //
@@ -10,13 +10,8 @@ import type { Locale } from './i18n';
 export interface SiteMessages {
   tagline: string;
   getStarted: string;
-  viewOnGitHub: string;
   documentation: string;
-  donate: string;
   docs: string;
-  stars: string;
-  forks: string;
-  latest: string;
   copyCommand: string;
   copied: string;
   featuresHeading: string;
@@ -31,13 +26,8 @@ export interface SiteMessages {
 const en: SiteMessages = {
   tagline: 'Advanced web panel for managing Xray-core servers',
   getStarted: 'Get started',
-  viewOnGitHub: 'View on GitHub',
   documentation: 'Documentation',
-  donate: 'Donate',
   docs: 'Docs',
-  stars: 'stars',
-  forks: 'forks',
-  latest: 'latest',
   copyCommand: 'Copy install command',
   copied: 'Copied',
   featuresHeading: 'Everything you need to run Xray',
@@ -82,13 +72,8 @@ const en: SiteMessages = {
 const fa: SiteMessages = {
   tagline: 'پنل وب پیشرفته برای مدیریت سرورهای Xray-core',
   getStarted: 'شروع کنید',
-  viewOnGitHub: 'مشاهده در GitHub',
   documentation: 'مستندات',
-  donate: 'حمایت مالی',
   docs: 'مستندات',
-  stars: 'ستاره',
-  forks: 'فورک',
-  latest: 'آخرین',
   copyCommand: 'کپی دستور نصب',
   copied: 'کپی شد',
   featuresHeading: 'هر آنچه برای اجرای Xray لازم دارید',
@@ -133,13 +118,8 @@ const fa: SiteMessages = {
 const ru: SiteMessages = {
   tagline: 'Продвинутая веб-панель для управления серверами Xray-core',
   getStarted: 'Начать',
-  viewOnGitHub: 'Открыть на GitHub',
   documentation: 'Документация',
-  donate: 'Поддержать',
   docs: 'Документация',
-  stars: 'звёзд',
-  forks: 'форков',
-  latest: 'последняя',
   copyCommand: 'Скопировать команду установки',
   copied: 'Скопировано',
   featuresHeading: 'Всё необходимое для запуска Xray',
@@ -184,13 +164,8 @@ const ru: SiteMessages = {
 const zh: SiteMessages = {
   tagline: '用于管理 Xray-core 服务器的高级 Web 面板',
   getStarted: '开始使用',
-  viewOnGitHub: '在 GitHub 上查看',
   documentation: '文档',
-  donate: '捐赠',
   docs: '文档',
-  stars: '星标',
-  forks: '复刻',
-  latest: '最新',
   copyCommand: '复制安装命令',
   copied: '已复制',
   featuresHeading: '运行 Xray 所需的一切',

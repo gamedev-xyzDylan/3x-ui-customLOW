@@ -33,15 +33,6 @@ func TestIsNewerVersion(t *testing.T) {
 	}
 }
 
-func TestShellQuote(t *testing.T) {
-	if got := shellQuote("/usr/bin/curl"); got != "'/usr/bin/curl'" {
-		t.Fatalf("unexpected quote result: %s", got)
-	}
-	if got := shellQuote("/tmp/a'b"); got != "'/tmp/a'\\''b'" {
-		t.Fatalf("unexpected quote result with single quote: %s", got)
-	}
-}
-
 // TestUpdateProxyEnvVars covers the bug this function fixes: ambient proxy
 // vars must reach update.sh's systemd-run child, which inherits nothing.
 func TestUpdateProxyEnvVars(t *testing.T) {

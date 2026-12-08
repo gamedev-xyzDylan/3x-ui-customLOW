@@ -4,8 +4,11 @@
 .cursor/
 .specify/
 .claude/
+.codex/
+.agents/
 .cache/
 .sync*
+/3x-ui-custom 最终架构与 Codex Agent 开发规范.md
 
 # Ignore log files
 *.log
@@ -33,14 +36,36 @@ Thumbs.db
 # Ignore Go build files
 *.exe
 *.syso
-x-ui.db
-x-ui.db-shm
-x-ui.db-wal
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
 system_metrics.gob
 *.dump
 
 # Ignore Docker specific files
 docker-compose.override.yml
 
-# Ignore .env (Environment Variables) file
+# Ignore local credentials and retain the public environment template
 .env
+.env.*
+*.env
+!.env.example
+.netrc
+secrets/
+credentials/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_rsa
+id_ed25519

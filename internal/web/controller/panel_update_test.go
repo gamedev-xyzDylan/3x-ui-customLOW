@@ -25,7 +25,33 @@ func newPanelUpdateTestEngine() *gin.Engine {
 	engine := gin.New()
 	engine.GET("/panel/api/server/getUpdateStatus", a.getUpdateStatus)
 	engine.POST("/panel/api/server/updatePanel", a.updatePanel)
+	engine.POST("/panel/api/server/updateCustomPanel", a.updateCustomPanel)
 	return engine
+}
+
+func TestCustomPanelUpdateRejectsMissingOrMismatchedSource(t *testing.T) {
+	engine := newPanelUpdateTestEngine()
+	for _, tc := range []struct {
+		name, repository, message string
+	}{
+		{"missing", "", "set XUI_RELEASE_REPOSITORY"},
+		{"upstream", "MHSanaei/3x-ui", "set XUI_RELEASE_REPOSITORY"},
+		{"different", "another-owner/panel", "different custom release repository"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("XUI_RELEASE_REPOSITORY", tc.repository)
+			form := url.Values{"releaseRepository": {"custom-owner/panel"}, "dev": {"false"}}
+			req := httptest.NewRequest(http.MethodPost, "/panel/api/server/updateCustomPanel", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+			engine.ServeHTTP(w, req)
+			var env hostEnvelope
+			if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil || env.Success ||
+				!strings.Contains(env.Msg, tc.message) {
+				t.Fatalf("custom update rejection = %s, decode error %v", w.Body, err)
+			}
+		})
+	}
 }
 
 func doPanelUpdateReq(t *testing.T, engine *gin.Engine, method, path string) hostEnvelope {

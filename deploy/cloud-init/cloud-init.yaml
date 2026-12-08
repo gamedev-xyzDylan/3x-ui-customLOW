@@ -14,9 +14,6 @@
 # Edit the exported XUI_* knobs in /opt/xui-bootstrap.sh below to customise.
 # ---------------------------------------------------------------------------
 
-package_update: true
-package_upgrade: false
-
 write_files:
   - path: /opt/xui-bootstrap.sh
     permissions: '0700'
@@ -28,6 +25,8 @@ write_files:
 
       # --- Non-interactive install knobs --------------------------------------
       export XUI_NONINTERACTIVE=1
+      # Required. Set to your custom GitHub release repository (owner/repo).
+      export XUI_RELEASE_REPOSITORY="${XUI_RELEASE_REPOSITORY:-}"
       # SSL mode: none (plain HTTP, default) | ip | domain
       export XUI_SSL_MODE="${XUI_SSL_MODE:-none}"
       # Pin credentials instead of random (leave unset for secure random values):
@@ -44,7 +43,21 @@ write_files:
       #   export XUI_DB_DSN="postgres://user:pass@host:5432/db?sslmode=disable"
       # ------------------------------------------------------------------------
 
-      curl -fsSL https://raw.githubusercontent.com/MHSanaei/3x-ui/main/install.sh | bash
+      repository="${XUI_RELEASE_REPOSITORY,,}"
+      if [[ ! "$repository" =~ ^[a-z0-9][a-z0-9-]*/[a-z0-9_.-]+$ ||
+          "${repository#*/}" == "." || "${repository#*/}" == ".." ||
+          "$repository" == "mhsanaei/3x-ui" ]]; then
+        echo 'Set XUI_RELEASE_REPOSITORY to your custom GitHub repository (owner/repo).' >&2
+        exit 1
+      fi
+      if ! command -v git >/dev/null; then
+        apt-get update
+        apt-get install -y git
+      fi
+      checkout=$(mktemp -d)
+      trap 'rm -rf -- "$checkout"' EXIT
+      git -c http.followRedirects=false clone --depth 1 "https://github.com/$repository.git" "$checkout"
+      bash "$checkout/install.sh"
 
       # Surface the generated credentials. Full creds (incl. password + API token)
       # go ONLY to the serial console (/dev/console, owner-only). /etc/motd is
@@ -75,4 +88,4 @@ write_files:
 runcmd:
   - [bash, /opt/xui-bootstrap.sh]
 
-final_message: "3x-ui installed — full credentials in /etc/x-ui/install-result.env (sudo); /etc/motd shows the URL + username only."
+final_message: "Cloud-init finished. See the bootstrap log and, on successful installation, /etc/x-ui/install-result.env (sudo)."

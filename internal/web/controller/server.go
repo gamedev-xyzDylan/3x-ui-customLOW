@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/config"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/netsafe"
@@ -73,6 +74,7 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.POST("/restartXrayService", a.restartXrayService)
 	g.POST("/installXray/:version", a.installXray)
 	g.POST("/updatePanel", a.updatePanel)
+	g.POST("/updateCustomPanel", a.updateCustomPanel)
 	g.POST("/setUpdateChannel", a.setUpdateChannel)
 	g.POST("/updateGeofile", a.updateGeofile)
 	g.POST("/updateGeofile/:fileName", a.updateGeofile)
@@ -224,6 +226,20 @@ func (a *ServerController) installXray(c *gin.Context) {
 	version := c.Param("version")
 	err := a.serverService.UpdateXray(version)
 	jsonMsg(c, I18nWeb(c, "pages.index.xraySwitchVersionPopover"), err)
+}
+
+// updateCustomPanel lets a master request an update only when the node agrees
+// on the custom repository. Older nodes do not implement this endpoint.
+func (a *ServerController) updateCustomPanel(c *gin.Context) {
+	repository, err := config.GetReleaseRepository()
+	if err == nil && c.PostForm("releaseRepository") != repository {
+		err = fmt.Errorf("the node is configured for a different custom release repository")
+	}
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.index.panelUpdateStartedPopover"), err)
+		return
+	}
+	a.updatePanel(c)
 }
 
 // updatePanel starts a panel self-update. With no "dev" form value it follows

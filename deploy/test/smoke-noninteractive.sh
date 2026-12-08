@@ -2,7 +2,7 @@
 #
 # smoke-noninteractive.sh — verify the non-interactive install path.
 #
-# Runs install.sh inside an Ubuntu container with NO TTY (piped) and
+# Runs install.sh inside an Ubuntu container with no TTY and
 # XUI_NONINTERACTIVE=1, then asserts:
 #   * /etc/x-ui/install-result.env exists (mode 600) with random, non-default creds
 #   * the panel reports hasDefaultCredential: false (no admin/admin remains)
@@ -10,7 +10,7 @@
 #   * with a [version] argument: the installed binary reports exactly that version
 #
 # Requires Docker and network access (install.sh downloads the released binary).
-# Usage: bash deploy/test/smoke-noninteractive.sh [version]
+# Usage: XUI_RELEASE_REPOSITORY=owner/repo bash deploy/test/smoke-noninteractive.sh [version]
 #   With no argument install.sh resolves releases/latest. Pass an explicit tag
 #   (e.g. v3.4.2) to verify that exact release — the tag-triggered CI run does
 #   this so it cannot silently validate the previous release (#5756).
@@ -19,6 +19,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IMAGE="${SMOKE_IMAGE:-ubuntu:24.04}"
 XUI_SMOKE_VERSION="${1:-}"
+# shellcheck disable=SC1091
+source "$REPO_ROOT/release-source.sh"
+xui_require_release_repository
 
 if ! command -v docker > /dev/null 2>&1; then
     echo "ERROR: docker is required for this smoke test." >&2
@@ -29,6 +32,8 @@ echo "== non-interactive install smoke test (image: $IMAGE, version: ${XUI_SMOKE
 
 docker run --rm \
     -v "${REPO_ROOT}/install.sh:/root/install.sh:ro" \
+    -v "${REPO_ROOT}/release-source.sh:/root/release-source.sh:ro" \
+    -e XUI_RELEASE_REPOSITORY \
     -e XUI_NONINTERACTIVE=1 \
     -e XUI_SSL_MODE=none \
     -e XUI_SMOKE_VERSION="$XUI_SMOKE_VERSION" \
@@ -37,13 +42,11 @@ docker run --rm \
         apt-get update -qq
         apt-get install -y -qq curl tar openssl ca-certificates > /dev/null
 
-        echo "--- running install.sh piped (no TTY), version: ${XUI_SMOKE_VERSION:-latest} ---"
-        # Piping guarantees stdin is not a TTY, exercising the auto non-interactive path.
-        if [ -n "${XUI_SMOKE_VERSION:-}" ]; then
-            cat /root/install.sh | bash -s -- "$XUI_SMOKE_VERSION"
-        else
-            cat /root/install.sh | bash
-        fi
+        # This container runs the panel directly for the HTTP assertions.
+        printf "#!/bin/sh\nexit 0\n" > /usr/local/bin/systemctl
+        chmod +x /usr/local/bin/systemctl
+        echo "--- running install.sh (no TTY), version: ${XUI_SMOKE_VERSION:-latest} ---"
+        bash /root/install.sh "$XUI_SMOKE_VERSION" < /dev/null
 
         echo "--- assertions ---"
         if [ -n "${XUI_SMOKE_VERSION:-}" ]; then
@@ -91,11 +94,7 @@ docker run --rm \
         echo "custom-sentinel" > /usr/local/x-ui/bin/geoip_custom.dat
         geoip_sum_before=$(sha256sum /usr/local/x-ui/bin/geoip.dat | cut -d" " -f1)
 
-        if [ -n "${XUI_SMOKE_VERSION:-}" ]; then
-            cat /root/install.sh | bash -s -- "$XUI_SMOKE_VERSION"
-        else
-            cat /root/install.sh | bash
-        fi
+        bash /root/install.sh "$XUI_SMOKE_VERSION" < /dev/null
 
         test -f /usr/local/x-ui/bin/geoip_custom.dat \
             || { echo "FAIL: custom bin/ file did not survive a second install"; exit 1; }
@@ -105,7 +104,7 @@ docker run --rm \
         [ "$geoip_sum_after" = "$geoip_sum_before" ] \
             || { echo "FAIL: bundled geoip.dat changed across a same-version reinstall"; exit 1; }
 
-        echo "SMOKE_PASS: user=$XUI_USERNAME port=$XUI_PANEL_PORT path=$XUI_WEB_BASE_PATH"
+        echo "SMOKE_PASS"
     '
 
 echo "== non-interactive smoke test PASSED =="
