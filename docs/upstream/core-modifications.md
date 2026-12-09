@@ -29,3 +29,7 @@
 - 面板通过已安装的定制更新器升级。节点批量更新调用 `/panel/api/server/updateCustomPanel` 并校验主节点和目标节点的发布仓库一致。旧节点或重定向响应会返回更新失败。
 - 同步上游时复核脚本下载、面板版本检查、节点 RPC、cloud-init、发布包布局和 Docker 镜像命名。`deploy/test/custom-release.sh` 覆盖主要的离线安装、更新和拒绝路径。
 - WSL 完整 `make verify`、离线容器烟测和文档站静态构建通过。节点回归测试覆盖旧接口缺失和重定向。日志见 `.cache/wsl-verify/custom-release-final-verify.log`、`custom-release-smoke.log` 和 `custom-release-docs.log`。
+
+## 定制稳定版号
+
+- `internal/config/version` 使用 `3.12.1001`。沿用现有三段数字比较规则，补充面板对定制补丁号的升级与降序回归检查。

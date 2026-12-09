@@ -16,6 +16,12 @@ wsl.exe -d Ubuntu-24.04 -u xui-verify --cd "$($PWD.Path)" --exec /bin/bash scrip
 
 Ubuntu 内的 `/opt/3x-ui-verify/bin` 提供 Go 1.27.4、Node.js 26.14.0 和 golangci-lint 2.15.0。GCC、GNU Make 和 Playwright 的 Linux 运行库由 Ubuntu 软件包提供。依赖缓存和 Chromium 由 `xui-verify` 用户在 WSL 虚拟磁盘中复用。
 
+## 启动 WSL 验收面板
+
+双击项目根目录的 [start-wsl-acceptance.cmd](../../start-wsl-acceptance.cmd)。它在 `Ubuntu-24.04` 中运行当前版本的 Linux amd64 包，等登录页就绪后用 Windows 默认浏览器打开。首次解包需要 `.cache/custom-release-v<版本>/` 中的 `x-ui-linux-amd64.tar.gz` 和同名 `.sha256` 文件。
+
+新验收库使用 [http://127.0.0.1:32153/acceptance-wsl/](http://127.0.0.1:32153/acceptance-wsl/)。首次运行会在启动窗口显示用户名 `wsl-acceptance` 和随机密码。已有教程验收库会直接复用，位置为 `~/.local/share/3x-ui-customlow/acceptance/data/x-ui.db`。在启动面板的窗口按 `Ctrl+C` 停止。重复双击会打开已经运行的同一个验收面板。
+
 ## 通用构建命令
 
 从仓库根目录安装前端锁定依赖，随后构建前端和 Go 代码。
